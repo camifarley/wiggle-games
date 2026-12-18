@@ -152,17 +152,25 @@ export const ui = {
     root.append(s);
   },
 
-  // shot (optional) = the game's screenshot, shown above the title while the game loads
-  loading(text = 'Getting ready…', shot = null) {
+  // shot (optional) = the game's screenshot, shown above the title while the game loads.
+  // A spinner always shows (the first load of a body/face tracker can take a while), and
+  // onBack (optional) adds the usual Back button so a slow load is never a dead end.
+  loading(text = 'Getting ready…', shot = null, onBack = null) {
     this.clear();
     const s = el(`<div class="screen dim loading"><div class="spinner">🌀</div><p class="subtitle"></p></div>`);
     s.querySelector('p').textContent = text;
     if (shot) {
       const img = el(`<img class="loading-shot" alt="">`);
       img.src = shot;
-      s.querySelector('.spinner').replaceWith(img);
+      s.querySelector('.spinner').before(img);
+      s.querySelector('.spinner').classList.add('small');
     }
     root.append(s);
+    if (onBack) {
+      const b = el(`<button class="back-btn" aria-label="Back to games">⬅</button>`);
+      b.addEventListener('click', onBack);
+      root.append(b);
+    }
   },
 
   error(text, onRetry) {
