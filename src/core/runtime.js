@@ -31,6 +31,7 @@ let needs = [];
 let last = performance.now();
 let wakeLock = null;
 let paused = false;
+let startSeq = 0; // bumps on every start/stop, so a slow load that was left (Back) never starts its music
 
 // The object every game receives. Stable across frames.
 export const ctx = {
@@ -73,13 +74,17 @@ export const runtime = {
 
   async start(mod, { release = '1.0', id = null } = {}) {
     this.stop();
+    const seq = ++startSeq;
     ctx.release = release;
-    music.forScreen(id); // this game's picked track (music-picks.js), or silence
     needs = mod.needs || [];
     gestures.setSources(needs);
     const ml = needs.filter((n) => ML.includes(n));
     const seg = needs.includes('segment') && import('./segment.js').then(async (m) => { segment = m.segment; await segment.load(); });
     if (ml.length || seg) await Promise.all([tracking.load(ml), seg]);
+    if (seq !== startSeq) return; // left while loading
+    // the game's track starts when the game does (not while the trackers download), before init
+    // so a game's own ctx.music.play() in init still wins
+    music.forScreen(id); // this game's picked track (music-picks.js), or silence
     game = mod;
     ctx.time = 0;
     await game.init?.(ctx);
@@ -87,6 +92,7 @@ export const runtime = {
   },
 
   stop() {
+    startSeq++;
     if (paused) { paused = false; gestures.muted = false; audio.duck(false); ui.pauseOverlay(false); }
     if (game) { try { game.destroy?.(ctx); } catch (e) { console.error(e); } }
     game = null;
